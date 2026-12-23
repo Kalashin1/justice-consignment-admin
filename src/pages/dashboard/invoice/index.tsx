@@ -24,6 +24,7 @@ import {
   generateShipmentReceiptPdf,
   generateShipmentRegistrationPdf,
 } from "../../../lib/shipment-pdf";
+import type { ShipmentPrice } from "../../../lib/shipment-pdf";
 import { Shipment } from "../../../types";
 
 const statusClasses: Record<string, string> = {
@@ -79,6 +80,8 @@ const Invoice = () => {
   const navigate = useNavigate();
   const [shipment, setShipment] = useState<Shipment | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [priceAmount, setPriceAmount] = useState("");
+  const [priceCurrency, setPriceCurrency] = useState("");
   const { id } = useParams();
   const { setIsLoading } = useContext(LoaderContext);
 
@@ -124,6 +127,16 @@ const Invoice = () => {
   const status = shipment?.status?.toLowerCase() || "processing";
   const statusClass =
     statusClasses[status] || "bg-slate-100 text-slate-700";
+  const parsedPrice = Number(priceAmount);
+  const currencyCode = priceCurrency.trim().toUpperCase();
+  const isPriceValid =
+    /^\d+(?:\.\d{1,2})?$/.test(priceAmount.trim()) &&
+    Number.isFinite(parsedPrice) &&
+    parsedPrice >= 0 &&
+    /^[A-Z]{3}$/.test(currencyCode);
+  const shipmentPrice: ShipmentPrice | null = isPriceValid
+    ? { amount: parsedPrice, currency: currencyCode }
+    : null;
 
   return (
     <Layout>
@@ -343,8 +356,61 @@ const Invoice = () => {
                   Shipment records
                 </p>
                 <h2 className="mt-1 text-xl font-bold text-slate-950">
-                  Download a PDF
+                  Add price & download
                 </h2>
+                <p className="mt-1 text-sm text-slate-600">
+                  Enter the charge and currency to include on the downloaded PDF.
+                </p>
+              </div>
+              <div className="grid gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm shadow-slate-200/50 sm:grid-cols-[minmax(0,1fr)_10rem]">
+                <div>
+                  <label
+                    htmlFor="shipment-price"
+                    className="block text-sm font-semibold text-slate-800"
+                  >
+                    Shipment price
+                  </label>
+                  <input
+                    id="shipment-price"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    inputMode="decimal"
+                    value={priceAmount}
+                    onChange={(event) => setPriceAmount(event.target.value)}
+                    placeholder="0.00"
+                    className="mt-1.5 h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-950 outline-none transition placeholder:text-slate-400 focus:border-cyan-600 focus:ring-4 focus:ring-cyan-600/10"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="shipment-currency"
+                    className="block text-sm font-semibold text-slate-800"
+                  >
+                    Currency code
+                  </label>
+                  <input
+                    id="shipment-currency"
+                    type="text"
+                    maxLength={3}
+                    value={priceCurrency}
+                    onChange={(event) =>
+                      setPriceCurrency(event.target.value.toUpperCase())
+                    }
+                    placeholder="USD"
+                    autoCapitalize="characters"
+                    className="mt-1.5 h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm uppercase text-slate-950 outline-none transition placeholder:normal-case placeholder:text-slate-400 focus:border-cyan-600 focus:ring-4 focus:ring-cyan-600/10"
+                  />
+                </div>
+                <p className="text-xs text-slate-500 sm:col-span-2">
+                  Use a three-letter currency code, such as USD, CAD, or GHS.
+                  {shipmentPrice && (
+                    <span className="ml-1 font-semibold text-slate-700">
+                      PDF price: {shipmentPrice.currency}{" "}
+                      {shipmentPrice.amount.toFixed(2)}
+                    </span>
+                  )}
+                </p>
               </div>
               <div
                 aria-label="PDF document formats"
@@ -367,8 +433,11 @@ const Invoice = () => {
                       </p>
                       <button
                         type="button"
-                        onClick={() => generate(shipment)}
-                        className="mt-5 h-11 rounded-xl bg-cyan-700 px-4 text-sm font-semibold text-white transition hover:bg-cyan-800 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-cyan-600/25"
+                        disabled={!shipmentPrice}
+                        onClick={() => {
+                          if (shipmentPrice) generate(shipment, shipmentPrice);
+                        }}
+                        className="mt-5 h-11 rounded-xl bg-cyan-700 px-4 text-sm font-semibold text-white transition hover:bg-cyan-800 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-cyan-600/25 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600"
                       >
                         Download PDF
                       </button>

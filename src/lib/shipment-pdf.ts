@@ -8,6 +8,11 @@ const ORANGE = [238, 112, 42] as const;
 const GRAY = [100, 116, 139] as const;
 const BLACK = [20, 20, 20] as const;
 
+export type ShipmentPrice = {
+  amount: number;
+  currency: string;
+};
+
 const textValue = (value: unknown) => {
   if (value === undefined || value === null) return "";
   return String(value).trim();
@@ -28,6 +33,9 @@ const shipmentDate = (timestamp: number) => {
 
 const trackingCode = (shipment: Shipment) =>
   displayValue(shipment.trackingNumber);
+
+const formatPrice = ({ amount, currency }: ShipmentPrice) =>
+  `${currency} ${amount.toFixed(2)}`;
 
 const fileSafe = (value: string) => value.replace(/[^a-z0-9-]/gi, "-");
 
@@ -108,7 +116,10 @@ const drawRegistrationRow = (
   return y + rowHeight;
 };
 
-export const generateShipmentRegistrationPdf = (shipment: Shipment) => {
+export const generateShipmentRegistrationPdf = (
+  shipment: Shipment,
+  price: ShipmentPrice,
+) => {
   const doc = createDocument();
   const tracking = trackingCode(shipment);
   const width = documentWidth(doc);
@@ -153,6 +164,7 @@ export const generateShipmentRegistrationPdf = (shipment: Shipment) => {
   y = drawRegistrationSection(doc, "Package details", y + 4);
   y = drawRegistrationRow(doc, "Package weight", shipment.package_weight, y);
   y = drawRegistrationRow(doc, "Current status", shipment.status, y);
+  y = drawRegistrationRow(doc, "Shipment price", formatPrice(price), y);
   y = drawRegistrationRow(doc, "Registered on", shipmentDate(shipment.created_at), y);
 
   const footerY = Math.min(y + 18, documentHeight(doc) - 24);
@@ -176,7 +188,10 @@ export const generateShipmentRegistrationPdf = (shipment: Shipment) => {
   save(doc, "shipment-registration", shipment);
 };
 
-export const generateShipmentReceiptPdf = (shipment: Shipment) => {
+export const generateShipmentReceiptPdf = (
+  shipment: Shipment,
+  price: ShipmentPrice,
+) => {
   const doc = createDocument();
   const tracking = trackingCode(shipment);
   const width = documentWidth(doc);
@@ -242,6 +257,8 @@ export const generateShipmentReceiptPdf = (shipment: Shipment) => {
   const row3Left = drawReceiptCell(leftX, y, "Current Location", shipment.current_location, columnWidth);
   const row3Right = drawReceiptCell(rightX, y, "Tracking Code", tracking, columnWidth);
   y = Math.max(row3Left, row3Right);
+  const row4Left = drawReceiptCell(leftX, y, "Shipment Price", formatPrice(price), columnWidth);
+  y = row4Left;
 
   y = drawReceiptSection("Route Information", y + 2);
   const routeLabelWidth = columnWidth - 4;
@@ -316,7 +333,10 @@ const drawConfirmationCard = (
   return y + height + 5;
 };
 
-export const generateShipmentConfirmationPdf = (shipment: Shipment) => {
+export const generateShipmentConfirmationPdf = (
+  shipment: Shipment,
+  price: ShipmentPrice,
+) => {
   const doc = createDocument();
   const tracking = trackingCode(shipment);
   const width = documentWidth(doc);
@@ -383,6 +403,7 @@ export const generateShipmentConfirmationPdf = (shipment: Shipment) => {
       ["Destination", shipment.receiver_address],
       ["Shipment date", shipmentDate(shipment.created_at)],
       ["Current location", shipment.current_location],
+      ["Shipment price", formatPrice(price)],
     ],
     119,
   );
