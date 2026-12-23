@@ -1,12 +1,22 @@
 import { FormEvent, useContext, useState } from "react";
 import { addDoc, collection } from "firebase/firestore";
-import { ArrowLeft, MapPinned, Package, UserRound } from "lucide-react";
+import {
+  ArrowLeft,
+  CalendarDays,
+  MapPinned,
+  Package,
+  UserRound,
+} from "lucide-react";
 import Select from "react-select";
 import { Link, useNavigate } from "react-router-dom";
 import { LoaderContext } from "../../../../../App.tsx";
 import Input from "../../../../../components/ui/input";
 import Textarea from "../../../../../components/ui/text-area";
 import { db } from "../../../../../firebase-setting";
+import {
+  formatShipmentDateInput,
+  parseShipmentDateInput,
+} from "../../../../../lib/shipment-date";
 import { SCREENS } from "../../../../../navigation/constant";
 
 const shipmentStatuses = [
@@ -29,11 +39,16 @@ const CreateShipmentForm = () => {
   const createShipment = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setErrorMessage("");
-    setIsLoading?.(true);
 
     const formData = new FormData(event.currentTarget);
     const field = (name: string) => String(formData.get(name) ?? "").trim();
+    const shipmentDate = parseShipmentDateInput(field("shipment_date"));
+    if (shipmentDate === null) {
+      setErrorMessage("Please enter a valid shipment date.");
+      return;
+    }
 
+    setIsLoading?.(true);
     try {
       await addDoc(collection(db, "packages"), {
         sender_name: field("sender_name"),
@@ -50,7 +65,7 @@ const CreateShipmentForm = () => {
         current_location: field("current_location"),
         status: status.value,
         trackingNumber: Math.floor(Math.random() * 1_000_000_000),
-        created_at: Date.now(),
+        created_at: shipmentDate,
       });
       navigate(SCREENS.SHIPMENTS);
     } catch (error) {
@@ -131,6 +146,29 @@ const CreateShipmentForm = () => {
         <div className="grid gap-x-5 gap-y-4 md:grid-cols-2">
           <Input id="package_name" name="package_name" label="Package name" hasLabel required placeholder="e.g. Documents" />
           <Input id="package_weight" name="package_weight" label="Weight" hasLabel placeholder="e.g. 2 kg" />
+          <div className="space-y-1.5">
+            <label
+              htmlFor="shipment_date"
+              className="block text-sm font-semibold text-slate-800"
+            >
+              Shipment date
+            </label>
+            <div className="flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 focus-within:border-cyan-600 focus-within:ring-4 focus-within:ring-cyan-600/10">
+              <CalendarDays size={17} className="shrink-0 text-slate-400" />
+              <input
+                id="shipment_date"
+                name="shipment_date"
+                type="date"
+                required
+                max={formatShipmentDateInput()}
+                defaultValue={formatShipmentDateInput()}
+                className="h-11 min-w-0 flex-1 bg-transparent text-sm text-slate-950 outline-none"
+              />
+            </div>
+            <p className="text-xs text-slate-500">
+              Choose a past date if this shipment was registered earlier.
+            </p>
+          </div>
           <Textarea id="package_description" name="package_description" label="Description / notes" hasLabel rows={4} placeholder="Package contents or handling notes" />
           <div className="space-y-1.5">
             <label htmlFor="shipment-status" className="block text-sm font-semibold text-slate-800">

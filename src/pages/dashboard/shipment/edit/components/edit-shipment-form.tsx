@@ -1,12 +1,22 @@
 import { FormEvent, useContext, useEffect, useState } from "react";
 import { doc, getDoc, updateDoc } from "firebase/firestore";
-import { ArrowLeft, MapPinned, Package, UserRound } from "lucide-react";
+import {
+  ArrowLeft,
+  CalendarDays,
+  MapPinned,
+  Package,
+  UserRound,
+} from "lucide-react";
 import Select from "react-select";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { LoaderContext } from "../../../../../App.tsx";
 import Input from "../../../../../components/ui/input";
 import Textarea from "../../../../../components/ui/text-area";
 import { db } from "../../../../../firebase-setting";
+import {
+  formatShipmentDateInput,
+  parseShipmentDateInput,
+} from "../../../../../lib/shipment-date";
 import { SCREENS } from "../../../../../navigation/constant";
 import { Shipment } from "../../../../../types";
 
@@ -81,6 +91,12 @@ const EditShipmentForm = () => {
     setIsLoading?.(true);
     const formData = new FormData(event.currentTarget);
     const field = (name: string) => String(formData.get(name) ?? "").trim();
+    const shipmentDate = parseShipmentDateInput(field("shipment_date"));
+    if (shipmentDate === null) {
+      setErrorMessage("Please enter a valid shipment date.");
+      setIsLoading?.(false);
+      return;
+    }
 
     try {
       await updateDoc(doc(db, "packages", id), {
@@ -97,6 +113,7 @@ const EditShipmentForm = () => {
         package_weight: field("package_weight"),
         current_location: field("current_location"),
         status: status.value,
+        created_at: shipmentDate,
       });
       navigate(SCREENS.SHIPMENTS);
     } catch (error) {
@@ -179,6 +196,29 @@ const EditShipmentForm = () => {
             <div className="grid gap-x-5 gap-y-4 md:grid-cols-2">
               <Input id="package_name" name="package_name" label="Package name" hasLabel required defaultValue={shipment.package_name} placeholder="e.g. Documents" />
               <Input id="package_weight" name="package_weight" label="Weight" hasLabel defaultValue={shipment.package_weight} placeholder="e.g. 2 kg" />
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="shipment_date"
+                  className="block text-sm font-semibold text-slate-800"
+                >
+                  Shipment date
+                </label>
+                <div className="flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 focus-within:border-cyan-600 focus-within:ring-4 focus-within:ring-cyan-600/10">
+                  <CalendarDays size={17} className="shrink-0 text-slate-400" />
+                  <input
+                    id="shipment_date"
+                    name="shipment_date"
+                    type="date"
+                    required
+                    max={formatShipmentDateInput()}
+                    defaultValue={formatShipmentDateInput(shipment.created_at)}
+                    className="h-11 min-w-0 flex-1 bg-transparent text-sm text-slate-950 outline-none"
+                  />
+                </div>
+                <p className="text-xs text-slate-500">
+                  Choose a past date if this shipment was registered earlier.
+                </p>
+              </div>
               <Textarea id="package_description" name="package_description" label="Description / notes" hasLabel rows={4} defaultValue={shipment.package_description} placeholder="Package contents or handling notes" />
               <div className="space-y-1.5">
                 <label htmlFor="shipment-status" className="block text-sm font-semibold text-slate-800">
